@@ -32,7 +32,7 @@ The **build-image** job (GitHub environment `staging`) builds the backend image 
 
 The **promote** job (GitHub environment `production`) does not rebuild. It retags the exact `sha-<commit>` image as `prod-<timestamp>` with `docker buildx imagetools create`. The approval gate for production, if any, is configured on the GitHub `production` environment.
 
-Flux then takes over. The `rampme-backend` ImagePolicy matches `^prod-(?P<ts>[0-9]+)$` and selects the numerically highest timestamp, so the tag format must stay sortable. The ImageUpdateAutomation writes the winning tag into `deployment.yaml`, and the next reconcile rolls the pod.
+Flux then takes over on the cluster side. The `rampme-backend` ImagePolicy matches `^prod-(?P<ts>[0-9]+)$` and selects the numerically highest timestamp, so the tag format must stay sortable. The ImageUpdateAutomation writes the winning tag into `deployment.yaml`, and the next reconcile rolls the pod. That side is operated from the [fleet wiki](https://github.com/rangelovkiril/fleet/wiki/Operations).
 
 > [!NOTE]
 > The image is named `ghcr.io/rangelovkiril/hacktues12-backend`, a leftover from the hackathon. Renaming it would touch the workflow, the ImageRepository, and the Deployment together; it is cosmetic and deferred.

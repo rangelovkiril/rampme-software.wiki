@@ -15,12 +15,15 @@ The system spans three repositories:
 
 ## Pages
 
-- [Architecture](Architecture): topology, request path, and why the pieces sit where they do
+- [Architecture](Architecture): how the two apps fit together and how the app is served
 - [Threat Model](Threat-Model): why there is no login, and how abuse is contained
-- [Operations](Operations): the fleet runbook covering cluster, Flux, secrets, Cloudflare, and recovery
 - [CI/CD](CI-CD): pipelines, branch flow, and the promotion gate
 - [Ramp MQTT Protocol](Ramp-MQTT-Protocol): topics, payloads, and lifecycle for firmware
 - [Contributing](Contributing): local setup and conventions
+- [Operations](Operations): a short pointer; the full cluster runbook lives in the [fleet wiki](https://github.com/rangelovkiril/fleet/wiki)
+
+> [!NOTE]
+> Infrastructure and cluster operations are documented in the [fleet wiki](https://github.com/rangelovkiril/fleet/wiki), which owns that repository. This wiki stays focused on the application.
 
 ---
 
