@@ -4,7 +4,7 @@
 
 RampMe is a live public transport map for Sofia with one accessibility feature at its core: a rider near a stop reserves a wheelchair ramp, and an embedded hardware module on the vehicle deploys it over MQTT when the vehicle arrives.
 
-The system spans three repositories:
+The system spans two repositories, plus the ramp firmware:
 
 - [`rampme-software`](https://github.com/rangelovkiril/rampme-software) holds both apps: `backend/` (Bun + Elysia REST/SSE API) and `frontend/` (Next.js, static export).
 - [`fleet`](https://github.com/rangelovkiril/fleet) is the Flux GitOps repository for the k3s cluster that runs the backend.

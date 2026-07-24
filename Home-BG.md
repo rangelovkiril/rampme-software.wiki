@@ -4,7 +4,7 @@
 
 RampMe е жива карта на градския транспорт в София с една достъпностна функция в основата си: пътник близо до спирка резервира рампа за инвалидна количка, а вграден хардуерен модул във возилото я разгъва през MQTT при пристигане.
 
-Системата обхваща три хранилища:
+Системата обхваща две хранилища, плюс firmware-а на рампата:
 
 - [`rampme-software`](https://github.com/rangelovkiril/rampme-software) съдържа двете приложения: `backend/` (Bun + Elysia REST/SSE API) и `frontend/` (Next.js, статичен експорт).
 - [`fleet`](https://github.com/rangelovkiril/fleet) е Flux GitOps хранилището за k3s клъстъра, който върти backend-а.
