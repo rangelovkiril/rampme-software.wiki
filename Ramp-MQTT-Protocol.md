@@ -43,11 +43,20 @@ Incoming `state` payloads are untrusted hardware input, so the backend validates
 
 ## Broker
 
-The broker is HiveMQ Cloud on its free tier. The backend connects only when `MQTT_URL` is set, along with `MQTT_USERNAME` and `MQTT_PASSWORD`; with no `MQTT_URL` the entire MQTT and ramp-hardware integration is skipped and the backend runs normally without it.
+Production uses HiveMQ Cloud on its free tier. The backend connects only when `MQTT_URL` is set, along with `MQTT_USERNAME` and `MQTT_PASSWORD`; with no `MQTT_URL` the entire MQTT and ramp-hardware integration is skipped and the backend runs normally without it.
 
-> [!WARNING]
-> The broker is not connected in production right now. The `MQTT_URL` secret still holds a placeholder, so the hardware path is inert end to end. Because mocking a broker realistically is hard, the staging backend currently serves only as a gate in front of production rather than as a full hardware test bed.
+The isolated stage backend (`backend-stage` in `fleet`) points `MQTT_URL` at `hw-sim` instead, an in-process broker that accepts unauthenticated connections, so no MQTT credentials are provisioned for it at all.
 
 ## Testing without hardware
 
-Set `MOCK_RAMP=true` to have the backend simulate hardware responses, so the reservation lifecycle can be exercised without a physical ramp or a live broker. This is the intended way for firmware and backend work to proceed in parallel until a broker and real hardware are wired up.
+[`hw-sim`](https://github.com/rangelovkiril/rampme-software/tree/main/hw-sim) is the executable reference implementation of this page: an in-process MQTT broker plus a per-vehicle hardware state machine that speaks exactly the protocol above, so the reservation lifecycle, including timeout and error paths, can be exercised without physical hardware or a second managed broker. It backs `backend-stage`, reachable at `api-stage.rampme.site`.
+
+Each vehicle has its own active response profile, switchable at runtime over HTTP without restarting the process: `POST /vehicles/{vehicleId}/profile`, body `{ "profile": "happy" | "no-ack" | "error" }`.
+
+| Profile | Behavior on `deploy` |
+|---|---|
+| `happy` (default) | Publishes `deploying`, then `deployed`, then `done` |
+| `no-ack` | Publishes nothing, exercises the caller's own deploy-acknowledgement timeout |
+| `error` | Publishes a single `error` state instead of the happy-path sequence |
+
+See `hw-sim/AGENTS.md` in the repo for its full structure and environment variables. `hw-sim` is a testing counterpart, not a certification suite for the firmware; this page remains the cross-repo contract either side must honor.

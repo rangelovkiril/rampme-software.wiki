@@ -2,13 +2,13 @@
 
 **English** · [Български](CI-CD-BG)
 
-Delivery is split into two independent GitHub Actions workflows, one per app, plus Flux image automation for the backend. Each workflow only runs when its own app changes.
+Delivery is split into three independent GitHub Actions workflows, one per app, plus Flux image automation for the backend and hw-sim. Each workflow only runs when its own app changes.
 
 ## What triggers a pipeline
 
-Both workflows are path-filtered. `backend.yaml` runs only on changes under `backend/**` or to the workflow file itself; `frontend.yaml` runs only on changes under `frontend/**` or its own file. A documentation or infrastructure change does not rebuild or redeploy an app.
+All three workflows are path-filtered. `backend.yaml` runs only on changes under `backend/**` or to the workflow file itself; `frontend.yaml` and `hw-sim.yaml` follow the same pattern for their own directories. A documentation or infrastructure change does not rebuild or redeploy an app.
 
-Both react to two events: a pull request runs the checks, and a push to `main` runs the checks and then deploys.
+All three react to two events: a pull request runs the checks, and a push to `main` runs the checks and then deploys.
 
 ## Checks on every run
 
@@ -22,7 +22,7 @@ bunx tsc --noEmit
 The frontend additionally runs `bun run build` so a broken static export fails the pipeline before deploy.
 
 > [!WARNING]
-> There is no automated test suite yet. The "check" step is lint and type checking only; not a single unit or integration test exists in the repository. For a system that actuates physical hardware, adding tests around the ramp lifecycle and the GTFS time logic is high-value work. Until then, "green CI" means the code compiles and lints, nothing more.
+> Test coverage is thin. The backend has a `bun:test` suite covering the realtime SSE transport, but not GTFS static/GTFS-RT decoding or the ramp reservation lifecycle. The frontend has an end-to-end Playwright suite plus a small `bun:test` unit suite covering only its API-base hostname resolution. `hw-sim` has its own `bun:test` suite covering the simulator end to end. For a system that actuates physical hardware, closing the remaining gaps (the ramp lifecycle in particular) is high-value work.
 
 ## Backend: build once, promote to production
 
@@ -37,11 +37,17 @@ Flux then takes over on the cluster side. The `rampme-backend` ImagePolicy match
 > [!NOTE]
 > The image is named `ghcr.io/rangelovkiril/hacktues12-backend`, a leftover from the hackathon. Renaming it would touch the workflow, the ImageRepository, and the Deployment together; it is cosmetic and deferred.
 
-## Frontend: one artifact, two environments
+The `stage-<timestamp>` tag was previously discarded; a second `rampme-backend-stage` `ImagePolicy` in `fleet` now watches it and rolls the isolated `backend-stage` deployment, the same way `rampme-backend`'s `ImagePolicy` does for production's `prod-<timestamp>` tags.
 
-The frontend build bakes `NEXT_PUBLIC_API_URL=https://api.rampme.site` into the static output and uploads it as an artifact. Because there is a single backend, one artifact serves every environment.
+## hw-sim: build only
 
-On a push to `main`, that same artifact is deployed to Cloudflare Pages twice: first to the `staging` branch (GitHub environment `staging`), then to the `main` branch (GitHub environment `production`, `https://rampme.site`). No rebuild happens between the two.
+`hw-sim` has its own workflow, `.github/workflows/hw-sim.yaml`, mirroring the backend's `check` and `build-image` jobs but with no `promote` job: it never ships to production, only to the stage environment, so every `main` push that touches `hw-sim/**` builds and pushes `stage-<timestamp>` directly.
+
+## Frontend: one artifact, every environment
+
+The frontend build no longer bakes a backend URL into the static output. `frontend/lib/config.ts` resolves the API base from `window.location.hostname` at runtime instead, an explicit `NEXT_PUBLIC_API_URL` still wins if set, but CI leaves it unset, so the same build artifact is deployed unchanged everywhere.
+
+On a push to `main`, that one artifact is deployed to Cloudflare Pages twice: first to the `staging` branch (GitHub environment `staging`, resolves to `api-stage.rampme.site` at runtime), then to the `main` branch (GitHub environment `production`, `https://rampme.site`, resolves to `api.rampme.site`). No rebuild happens between the two.
 
 ## Branch flow in one line
 

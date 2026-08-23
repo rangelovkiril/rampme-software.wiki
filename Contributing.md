@@ -24,7 +24,7 @@ bun install
 bun run dev
 ```
 
-The backend starts without a broker: with no `MQTT_URL` set it logs that MQTT is skipped and serves everything except the hardware path. To exercise the ramp lifecycle without hardware, set `MOCK_RAMP=true` (see [Ramp MQTT Protocol](Ramp-MQTT-Protocol)).
+The backend starts without a broker: with no `MQTT_URL` set it logs that MQTT is skipped and serves everything except the hardware path. To exercise the ramp lifecycle without physical hardware, point `MQTT_URL` at [`hw-sim`](Ramp-MQTT-Protocol#testing-without-hardware) instead, a standalone app in the same repo that runs as its own process alongside the backend and frontend.
 
 ## Before you push
 
