@@ -21,6 +21,8 @@ bunx tsc --noEmit
 
 The frontend additionally runs `bun run build` so a broken static export fails the pipeline before deploy.
 
+Each app's `bun test` step (backend's and hw-sim's `check` job, the frontend's `build` job) also runs with `--coverage --coverage-reporter=text` and `--reporter=junit --reporter-outfile=junit.xml`. Coverage is a job-log summary only, not a gating threshold (see the warning below on why). The JUnit file feeds a `mikepenz/action-junit-report` step, so a failing assertion is annotated inline on the PR diff instead of only showing up in the raw log. A `grep` step in the same job rejects a committed `.only(`/`.skip(` in any `*.test.ts` file, since `bun:test` has no built-in equivalent to Playwright's `forbidOnly`.
+
 > [!WARNING]
 > Test coverage is thin. The backend has a `bun:test` suite covering the realtime SSE transport, but not GTFS static/GTFS-RT decoding or the ramp reservation lifecycle. The frontend has an end-to-end Playwright suite plus a small `bun:test` unit suite covering only its API-base hostname resolution. `hw-sim` has its own `bun:test` suite covering the simulator end to end. For a system that actuates physical hardware, closing the remaining gaps (the ramp lifecycle in particular) is high-value work.
 
@@ -49,6 +51,8 @@ The frontend build no longer bakes a backend URL into the static output. `fronte
 
 On a push to `main`, that one artifact is deployed to Cloudflare Pages twice: first to the `staging` branch (GitHub environment `staging`, resolves to `api-stage.rampme.site` at runtime), then to the `main` branch (GitHub environment `production`, `https://rampme.site`, resolves to `api.rampme.site`). No rebuild happens between the two.
 
+`deploy-staging` waits on both the `build` job and the `e2e` job, so a red or still-running Playwright suite blocks staging, and transitively production too (via `deploy-production`'s existing `needs: deploy-staging`). The `e2e` job caches Chromium's browser binaries (keyed on `frontend/bun.lock`'s hash, a proxy for the pinned Playwright version) so a cache hit skips the download, and `playwright.config.ts`'s `reporter` array includes the built-in `'github'` reporter, so a failing spec is annotated inline on the PR diff the same way JUnit does for the other suites. The uploaded `playwright-report/` artifact is self-contained: a failing test's trace is reachable straight from its `index.html`, no need to also fetch `test-results/`.
+
 ## Branch flow in one line
 
-Code changes open a pull request, where checks run. Merging to `main` builds and ships to staging, and after the production environment's gate, promotes the same build to production. Only app code moves the pipelines; docs and fleet changes do not.
+Code changes open a pull request, where checks run. Merging to `main` builds, runs the e2e suite, and ships to staging, and after the production environment's gate, promotes the same build to production. Only app code moves the pipelines; docs and fleet changes do not.
