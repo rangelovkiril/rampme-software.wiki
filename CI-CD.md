@@ -37,13 +37,13 @@ The **promote** job (GitHub environment `production`) does not rebuild. It retag
 Flux then takes over on the cluster side. The `rampme-backend` ImagePolicy matches `^prod-(?P<ts>[0-9]+)$` and selects the numerically highest timestamp, so the tag format must stay sortable. The ImageUpdateAutomation writes the winning tag into `deployment.yaml`, and the next reconcile rolls the pod. That side is operated from the [fleet wiki](https://github.com/rangelovkiril/fleet/wiki/Operations).
 
 > [!NOTE]
-> The image is named `ghcr.io/rangelovkiril/hacktues12-backend`, a leftover from the hackathon. Renaming it would touch the workflow, the ImageRepository, and the Deployment together; it is cosmetic and deferred.
+> Published as `ghcr.io/rangelovkiril/rampme-backend`. It was originally `hacktues12-backend`, a hackathon leftover whose GHCR package ownership stayed linked to the old starter repo rather than this one; renamed across the workflow, ImageRepository, and Deployment together (`hw-sim`'s image got the same treatment, see below).
 
 The `stage-<timestamp>` tag was previously discarded; a second `rampme-backend-stage` `ImagePolicy` in `fleet` now watches it and rolls the isolated `backend-stage` deployment, the same way `rampme-backend`'s `ImagePolicy` does for production's `prod-<timestamp>` tags.
 
 ## hw-sim: build only
 
-`hw-sim` has its own workflow, `.github/workflows/hw-sim.yaml`, mirroring the backend's `check` and `build-image` jobs but with no `promote` job: it never ships to production, only to the stage environment, so every `main` push that touches `hw-sim/**` builds and pushes `stage-<timestamp>` directly.
+`hw-sim` has its own workflow, `.github/workflows/hw-sim.yaml`, mirroring the backend's `check` and `build-image` jobs but with no `promote` job: it never ships to production, only to the stage environment, so every `main` push that touches `hw-sim/**` builds and pushes `stage-<timestamp>` directly. Published as `ghcr.io/rangelovkiril/rampme-hw-sim`, renamed from the same hackathon-leftover `hacktues12-hw-sim` name as the backend image.
 
 ## Frontend: one artifact, every environment
 

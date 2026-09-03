@@ -37,13 +37,13 @@ Job-ът **promote** (GitHub environment `production`) не пребилдва. 
 После Flux поема откъм страната на клъстъра. `rampme-backend` ImagePolicy-то съвпада с `^prod-(?P<ts>[0-9]+)$` и избира числово най-високия timestamp, така че форматът на тага трябва да остане сортируем. ImageUpdateAutomation-ът записва печелившия таг в `deployment.yaml`, и следващият reconcile разкатва pod-а. Тази страна се оперира от [fleet wiki](https://github.com/rangelovkiril/fleet/wiki/Operations-BG).
 
 > [!NOTE]
-> Image-ът се казва `ghcr.io/rangelovkiril/hacktues12-backend`, остатък от хакатона. Преименуването му би засегнало едновременно workflow-а, ImageRepository-то и Deployment-а; козметично е и е отложено.
+> Публикуван е като `ghcr.io/rangelovkiril/rampme-backend`. Първоначално се казваше `hacktues12-backend`, остатък от хакатона, чийто GHCR package ownership остана вързан към старото starter repo, а не към това; преименуван едновременно в workflow-а, ImageRepository-то и Deployment-а (image-ът на `hw-sim` мина през същото, виж по-долу).
 
 Тагът `stage-<timestamp>` преди се изхвърляше; второ `rampme-backend-stage` ImagePolicy във `fleet` вече го следи и разкатва изолирания `backend-stage` деплоймънт, по същия начин, по който ImagePolicy-то на `rampme-backend` го прави за `prod-<timestamp>` таговете на продукцията.
 
 ## hw-sim: само билд
 
-`hw-sim` има собствен workflow, `.github/workflows/hw-sim.yaml`, който огледалва `check` и `build-image` job-овете на backend-а, но без `promote` job: той никога не отива в продукция, само в staging средата, така че всеки push към `main`, засягащ `hw-sim/**`, билдва и публикува `stage-<timestamp>` директно.
+`hw-sim` има собствен workflow, `.github/workflows/hw-sim.yaml`, който огледалва `check` и `build-image` job-овете на backend-а, но без `promote` job: той никога не отива в продукция, само в staging средата, така че всеки push към `main`, засягащ `hw-sim/**`, билдва и публикува `stage-<timestamp>` директно. Публикуван е като `ghcr.io/rangelovkiril/rampme-hw-sim`, преименуван от същото хакатонско `hacktues12-hw-sim` име като backend image-а.
 
 ## Frontend: един артефакт, всяка среда
 
