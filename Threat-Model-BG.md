@@ -41,8 +41,8 @@ RampMe задейства физически хардуер върху обще�
 
 **Web Application Firewall на edge-а**, съгласно теста за делегиране по-горе. Понеже Cloudflare терминира TLS и вижда всяка заявка в plaintext, той е естественото място за rate-limit и блокиране на abusive трафик преди изобщо да достигне бекенда. Cloudflare също има собствен стимул да поддържа тези данни чисти и течащи, понеже abusive-traffic паттърните са полезни за тях, което подравнява техния интерес с нашия.
 
-> [!WARNING]
-> WAF-ът е на място, но в момента практически няма custom правила ([`waf-abuse-containment`](https://github.com/rangelovkiril/rampme-software/tree/main/openspec/changes/waf-abuse-containment) и [`cloudflare-bot-mitigation`](https://github.com/rangelovkiril/rampme-software/tree/main/openspec/changes/cloudflare-bot-mitigation) са предложени, но все още не приложени). Докато не бъдат пуснати, edge-ът все още не върши своята част от съдържането. Това остава най-важната близка задача по сигурност.
+> [!NOTE]
+> Rate limit по IP на `POST /ramp/reserve` и `DELETE /ramp/reserve/:id` е live (5 заявки на 10 секунди, комбинирано, на IP — тарифният план позволява само едно правило на rate-limiting фаза и 10s прозорец, по-строго от оригиналния дизайн, но потвърдено работещо на живо). Bot Fight Mode (zone-wide, без per-route scoping на този план) е следващото.
 
 ## Планирано съдържане
 

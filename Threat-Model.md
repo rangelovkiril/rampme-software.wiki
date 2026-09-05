@@ -41,8 +41,8 @@ Two mechanisms are live today, plus a third planned but not yet shipped:
 
 **A Web Application Firewall at the edge**, per the delegation test above. Because Cloudflare terminates TLS and sees every request in plaintext, it is the natural place to rate-limit and block abusive traffic before it ever reaches the backend. Cloudflare also has its own incentive to keep this data flowing and clean, since abusive-traffic patterns are useful to them, which aligns their interest with ours.
 
-> [!WARNING]
-> The WAF is in place but currently has effectively no custom rules ([`waf-abuse-containment`](https://github.com/rangelovkiril/rampme-software/tree/main/openspec/changes/waf-abuse-containment) and [`cloudflare-bot-mitigation`](https://github.com/rangelovkiril/rampme-software/tree/main/openspec/changes/cloudflare-bot-mitigation) are proposed but not yet applied). Until they ship, the edge is not yet doing its share of the containment. This remains the most important near-term security task.
+> [!NOTE]
+> A per-IP rate limit on `POST /ramp/reserve` and `DELETE /ramp/reserve/:id` is live (5 requests per 10 seconds, combined, per source IP — the account's plan tier only allows one rule per rate-limiting phase and a 10s window, tighter constraints than originally designed for but confirmed working live). Bot Fight Mode (zone-wide, no per-route scoping available on this plan) is next.
 
 ## Planned containment
 
