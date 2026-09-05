@@ -33,23 +33,22 @@ A recurring question is whether a given control belongs at the Cloudflare edge o
 
 ## Current containment
 
-Two mechanisms are live today, plus a third planned but not yet shipped:
+Four mechanisms are live today:
 
 **A two-reservation cap per session is a UX safety net, not abuse containment.** The backend rejects a third active reservation for the same session id (`MAX_ACTIVE = 2` in `backend/src/db/ramp.ts`). This protects a legitimate rider from accidentally stacking reservations across a double-tap or a reload, nothing more — the session id is generated entirely client-side (`crypto.randomUUID()`, no server issuance, no signature), so a scripted client can mint a fresh one per request for free and never touch this cap. Treat it as a UX guard, not a line of defense against an attacker.
 
 **A per-vehicle single-flight deploy guard already exists.** `isDeployInFlight` in `backend/src/services/ramp/bridge.ts` means the proximity checker triggers at most one `deploy` command per vehicle at a time, regardless of how many pending reservations (real or fabricated across many session ids) are stacked against it. Flooding one vehicle with fake reservations does not multiply into repeated physical actuations on that vehicle — it collapses to one.
 
-**A Web Application Firewall at the edge**, per the delegation test above. Because Cloudflare terminates TLS and sees every request in plaintext, it is the natural place to rate-limit and block abusive traffic before it ever reaches the backend. Cloudflare also has its own incentive to keep this data flowing and clean, since abusive-traffic patterns are useful to them, which aligns their interest with ours.
+**A per-IP rate limit at the edge**, per the delegation test above. 5 requests per 10 seconds, combined, on `POST /ramp/reserve` and `DELETE /ramp/reserve/:id`, covering both `api.rampme.site` and `api-stage.rampme.site` — the account's plan tier only allows one rule per rate-limiting phase and a 10-second window, tighter constraints than originally designed for (20/60s) but confirmed working live against production. See the [fleet wiki](https://github.com/rangelovkiril/fleet/wiki/Operations) for the exact configuration.
 
-> [!NOTE]
-> A per-IP rate limit on `POST /ramp/reserve` and `DELETE /ramp/reserve/:id` is live (5 requests per 10 seconds, combined, per source IP — the account's plan tier only allows one rule per rate-limiting phase and a 10s window, tighter constraints than originally designed for but confirmed working live). Bot Fight Mode (zone-wide, no per-route scoping available on this plan) is next.
+**Bot Fight Mode at the edge**, zone-wide. Enabled by hand in the Cloudflare dashboard rather than through `tofu` — the API for this specific product returned an authentication error even with the correct token scope, which reads as a Free-plan entitlement gate rather than a permission problem. No per-route scoping is available at this plan (Super Bot Fight Mode, which has it, needs Pro — tracked as a deferred upgrade in [fleet#17](https://github.com/rangelovkiril/fleet/issues/17)), so it applies identically to the ramp reservation routes and the read-only map routes. Verified live: normal reservation create/cancel and map traffic both pass through unaffected; whether it actually deters a scripted abuser is unconfirmed, since Bot Fight Mode's trigger conditions are an opaque Cloudflare implementation detail (consistent with the delegation test's acknowledged trade-off).
 
 ## Planned containment
 
 The intended next layer is an escalating penalty applied from the driver side, carried over MQTT rather than in the HTTP API. A user may pull a ramp once out of curiosity with no consequence. Repeated abuse escalates: blocked for minutes, then hours, then a day, and finally a permanent ban. This exponential backoff is designed but not yet implemented ([rampme-software#40](https://github.com/rangelovkiril/rampme-software/issues/40)).
 
 > [!NOTE]
-> Keep the distinction clear when reading the code: the two-reservation cap and the single-flight deploy guard exist now; the WAF rules and the exponential backoff/ban ladder are planned. Do not assume the backoff is protecting anything yet.
+> Keep the distinction clear when reading the code: the two-reservation cap, the single-flight deploy guard, the WAF rate limit, and Bot Fight Mode all exist now; the exponential backoff/ban ladder is planned. Do not assume the backoff is protecting anything yet.
 
 ## Trust boundaries
 
@@ -64,6 +63,7 @@ There are two, not one.
 None of these are being closed right now. Recorded here so "why not defend against X" has a standing answer instead of silence:
 
 - **Per-device MQTT ACLs** ([fleet#10](https://github.com/rangelovkiril/fleet/issues/10)) — blast radius is already "one vehicle" today; worth the setup cost once the fleet grows past one device, not before.
+- **Super Bot Fight Mode / per-route bot scoping** ([fleet#17](https://github.com/rangelovkiril/fleet/issues/17)) — needs a Cloudflare Pro upgrade, not purchased; today's Bot Fight Mode is zone-wide with no way to exempt any route.
 - **Exponential backoff / ban ladder** ([rampme-software#40](https://github.com/rangelovkiril/rampme-software/issues/40)) — designed, not implemented; the only planned mechanism that reaches the mechanical-wear risk above.
 - **Server-side rate limiting / IP-scoped standing cap** ([rampme-software#41](https://github.com/rangelovkiril/rampme-software/issues/41)) — defense-in-depth behind the WAF; also the fix for a patient attacker who rotates session ids slowly enough to stay under any time-windowed rate limit.
 - **Pattern-based abuse detection** ([rampme-software#83](https://github.com/rangelovkiril/rampme-software/issues/83)) — bigger investment than rate limiting/bot mitigation; needed to catch a low-volume pattern (route pre-staging) that never trips a volume-based control.

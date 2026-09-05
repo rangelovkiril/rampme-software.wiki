@@ -33,23 +33,22 @@ RampMe задейства физически хардуер върху обще�
 
 ## Текущо съдържане
 
-Два механизма са живи днес, плюс трети планиран, но все още не пуснат:
+Четири механизма са живи днес:
 
 **Cap от две резервации на сесия е UX safety net, не съдържане на злоупотреба.** Бекендът отхвърля трета активна резервация за същия session id (`MAX_ACTIVE = 2` в `backend/src/db/ramp.ts`). Това пази легитимен пътник от случайно натрупване на резервации през двойно тапване или презареждане, нищо повече — session id-то се генерира изцяло client-side (`crypto.randomUUID()`, без server издаване, без подпис), така че скриптиран клиент може безплатно да генерира ново на всяка заявка и никога да не докосне този cap. Третирайте го като UX защита, не като линия на защита срещу нападател.
 
 **Per-vehicle single-flight deploy guard вече съществува.** `isDeployInFlight` в `backend/src/services/ramp/bridge.ts` означава, че proximity checker-ът задейства най-много една `deploy` команда на превозно средство наведнъж, независимо колко pending резервации (реални или фабрикувани през много session id-та) са натрупани срещу него. Наводняването на едно превозно средство с фалшиви резервации не се умножава в повторни физически задействания върху него — свежда се до едно.
 
-**Web Application Firewall на edge-а**, съгласно теста за делегиране по-горе. Понеже Cloudflare терминира TLS и вижда всяка заявка в plaintext, той е естественото място за rate-limit и блокиране на abusive трафик преди изобщо да достигне бекенда. Cloudflare също има собствен стимул да поддържа тези данни чисти и течащи, понеже abusive-traffic паттърните са полезни за тях, което подравнява техния интерес с нашия.
+**Rate limit по IP на edge-а**, съгласно теста за делегиране по-горе. 5 заявки на 10 секунди, комбинирано, на `POST /ramp/reserve` и `DELETE /ramp/reserve/:id`, покриващо и `api.rampme.site`, и `api-stage.rampme.site` — тарифният план позволява само едно правило на rate-limiting фаза и 10-секунден прозорец, по-строго от оригинално проектираните 20/60s, но потвърдено работещо на живо срещу production. Виж [fleet wiki](https://github.com/rangelovkiril/fleet/wiki/Operations) за точната конфигурация.
 
-> [!NOTE]
-> Rate limit по IP на `POST /ramp/reserve` и `DELETE /ramp/reserve/:id` е live (5 заявки на 10 секунди, комбинирано, на IP — тарифният план позволява само едно правило на rate-limiting фаза и 10s прозорец, по-строго от оригиналния дизайн, но потвърдено работещо на живо). Bot Fight Mode (zone-wide, без per-route scoping на този план) е следващото.
+**Bot Fight Mode на edge-а**, zone-wide. Пуснат ръчно през Cloudflare dashboard-а, не през `tofu` — API-то за точно този продукт връщаше authentication грешка дори с верния token scope, което се чете като Free-plan entitlement gate, не permission проблем. Няма per-route scoping на този план (Super Bot Fight Mode, който има, изисква Pro — отбелязан като отложен upgrade в [fleet#17](https://github.com/rangelovkiril/fleet/issues/17)), така че важи еднакво за route-овете за резервация на рампа и за read-only route-овете на картата. Потвърдено на живо: нормален reservation create/cancel и трафик на картата минават незасегнати; дали реално разубеждава скриптиран abuser е непотвърдено, тъй като trigger условията на Bot Fight Mode са opaque детайл на Cloudflare (в съответствие с приетия trade-off на теста за делегиране).
 
 ## Планирано съдържане
 
 Планираният следващ слой е ескалиращо наказание, приложено от страната на шофьора, пренасяно през MQTT, а не в HTTP API-то. Потребител може да дръпне рампа веднъж от любопитство без последствие. Повторна злоупотреба ескалира: блокиране за минути, после часове, после ден, и накрая перманентен бан. Този exponential backoff е проектиран, но все още не имплементиран ([rampme-software#40](https://github.com/rangelovkiril/rampme-software/issues/40)).
 
 > [!NOTE]
-> Пазете разликата ясна при четене на кода: двурезервационният cap и single-flight deploy guard-ът съществуват сега; WAF правилата и exponential backoff/ban ladder-ът са планирани. Не приемайте, че backoff-ът пази нещо все още.
+> Пазете разликата ясна при четене на кода: двурезервационният cap, single-flight deploy guard-ът, WAF rate limit-ът и Bot Fight Mode вече съществуват; exponential backoff/ban ladder-ът е планиран. Не приемайте, че backoff-ът пази нещо все още.
 
 ## Trust boundary-та
 
@@ -64,6 +63,7 @@ RampMe задейства физически хардуер върху обще�
 Нито една от тях не се затваря в момента. Записани тук, за да има "защо не защитаваме срещу X" стоящ отговор, а не мълчание:
 
 - **Per-device MQTT ACL-и** ([fleet#10](https://github.com/rangelovkiril/fleet/issues/10)) — blast radius вече е "едно превозно средство" днес; заслужава разходите по настройка едва когато флотът надрасне едно устройство, не преди това.
+- **Super Bot Fight Mode / per-route bot scoping** ([fleet#17](https://github.com/rangelovkiril/fleet/issues/17)) — изисква Cloudflare Pro upgrade, не закупен; днешният Bot Fight Mode е zone-wide без начин да се изключи който и да е route.
 - **Exponential backoff / ban ladder** ([rampme-software#40](https://github.com/rangelovkiril/rampme-software/issues/40)) — проектиран, не имплементиран; единственият планиран механизъм, който достига риска от механично износване по-горе.
 - **Server-side rate limiting / IP-scoped standing cap** ([rampme-software#41](https://github.com/rangelovkiril/rampme-software/issues/41)) — defense-in-depth зад WAF-а; също и поправката за търпелив нападател, който ротира session id-та достатъчно бавно, за да остане под всеки time-windowed rate limit.
 - **Pattern-based откриване на злоупотреба** ([rampme-software#83](https://github.com/rangelovkiril/rampme-software/issues/83)) — по-голяма инвестиция от rate limiting/bot mitigation; нужна за да хване нискообемен паттърн (route pre-staging), който никога не отключва volume-базиран контрол.
