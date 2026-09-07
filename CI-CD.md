@@ -53,6 +53,23 @@ On a push to `main`, that one artifact is deployed to Cloudflare Pages twice: fi
 
 `deploy-staging` waits on both the `build` job and the `e2e` job, so a red or still-running Playwright suite blocks staging, and transitively production too (via `deploy-production`'s existing `needs: deploy-staging`). The `e2e` job caches Chromium's browser binaries (keyed on `frontend/bun.lock`'s hash, a proxy for the pinned Playwright version) so a cache hit skips the download, and `playwright.config.ts`'s `reporter` array includes the built-in `'github'` reporter, so a failing spec is annotated inline on the PR diff the same way JUnit does for the other suites. The uploaded `playwright-report/` artifact is self-contained: a failing test's trace is reachable straight from its `index.html`, no need to also fetch `test-results/`.
 
+## Repository secrets
+
+Two kinds of secret feed the pipelines, and they are not interchangeable.
+
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` authenticate `wrangler pages deploy` and never reach the browser. They are ordinary deploy credentials.
+
+`CARTO_API_KEY` is different. It is set as a repository secret and exposed to the frontend `build` job as `NEXT_PUBLIC_CARTO_API_KEY`, which Next.js inlines into the public bundle. Anyone can read it out of the shipped JavaScript, so it is not a secret in any meaningful sense. It lives in GitHub secrets so the value is configured in one place rather than committed, not because that hides it.
+
+What actually protects the key is a domain restriction registered with Carto, which limits its use to this project's origins. Carto requires a domain at registration. That restriction is the control; the secret store is not.
+
+The key authenticates basemap tile requests to `{s}.basemaps.cartocdn.com`, appended as a `?key=` query parameter to the `dark_all`/`light_all` `TileLayer` URLs in `frontend/components/Map.tsx`. Carto moved these endpoints behind a key, and unauthenticated requests fail.
+
+The secret is only read by `frontend.yaml`'s `build` job, which is the single job that runs `bun run build`. Both Pages deploys upload that one artifact unchanged, so the key is baked in once per build. It is deliberately not a Cloudflare Pages project setting: Cloudflare never builds this project, it only receives the static output.
+
+> [!IMPORTANT]
+> This is an interim fix, not the intended end state. It leaves the map dependent at runtime on a third-party tile provider that can gate, rate-limit, or discontinue its free tier at any time, which is exactly what Carto just did. The durable fix is to drop the dependency entirely by self-hosting the basemap as PMTiles vector tiles on Cloudflare R2, tracked as the `self-hosted-basemap-tiles` proposal in `openspec/`. That is a future milestone with no schedule attached. Until it lands, treat the Carto key as load-bearing: if tiles stop rendering, check the key's status and its domain restriction in the Carto dashboard first.
+
 ## Branch flow in one line
 
 Code changes open a pull request, where checks run. Merging to `main` builds, runs the e2e suite, and ships to staging, and after the production environment's gate, promotes the same build to production. Only app code moves the pipelines; docs and fleet changes do not.
