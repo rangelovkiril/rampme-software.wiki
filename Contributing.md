@@ -40,7 +40,7 @@ A pull request that fails `bun run check` will fail CI. There is no automated te
 
 The codebase has clear placement rules, and reviews hold to them. The authoritative description is `CLAUDE.md` at the repository root; the essentials are:
 
-Route handlers stay thin: parse, validate, call a service, return. Business logic lives in `services/`, as pure-ish functions that take data and return results. Shared GTFS and GTFS-Realtime types live in `backend/src/gtfs/types.ts`, and time handling lives in `backend/src/gtfs/time.ts`, never inlined. On the frontend, shared types live in `frontend/lib/types.ts`, Leaflet layers manipulate the map through refs and render no DOM, and every API call goes through `apiPath()`.
+Route handlers stay thin: parse, validate, call a service, return. Business logic lives in `services/`, as pure-ish functions that take data and return results. Shared GTFS and GTFS-Realtime types live in `backend/src/gtfs/types.ts`, and time handling lives in `backend/src/gtfs/time.ts`, never inlined. Every request and response shape is defined once as a TypeBox model in `backend/src/schemas/`, and its TypeScript type is derived from that model rather than written a second time. On the frontend, Leaflet layers manipulate the map through refs and render no DOM, and API calls go through the Elysia Eden client in `frontend/lib/api.ts`, which derives its types from those same backend models. `apiPath()` remains only for `EventSource`, which Eden does not cover.
 
 > [!NOTE]
 > `CLAUDE.md` is the single source of truth for code layout and module rules. This wiki intentionally does not repeat it; when in doubt about where code belongs, read that file.
