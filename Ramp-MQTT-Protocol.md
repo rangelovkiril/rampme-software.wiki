@@ -43,9 +43,17 @@ Incoming `state` payloads are untrusted hardware input, so the backend validates
 
 ## Broker
 
-Production uses HiveMQ Cloud on its free tier. The backend connects only when `MQTT_URL` is set, along with `MQTT_USERNAME` and `MQTT_PASSWORD`; with no `MQTT_URL` the entire MQTT and ramp-hardware integration is skipped and the backend runs normally without it.
+Production uses [Flespi](https://flespi.io)'s MQTT broker (`mqtt.flespi.io:8883`, TLS). Authentication is a Flespi platform token used as the MQTT username; there is no password. `MQTT_USERNAME` holds the token, `MQTT_PASSWORD` stays unset. The backend connects only when `MQTT_URL` is set; with no `MQTT_URL` the entire MQTT and ramp-hardware integration is skipped and the backend runs normally without it.
 
 The isolated stage backend (`backend-stage` in `fleet`) points `MQTT_URL` at `hw-sim` instead, an in-process broker that accepts unauthenticated connections, so no MQTT credentials are provisioned for it at all.
+
+### Provisioning: mapping a vehicle_id to a physical module
+
+A Flespi token doubles as the provisioning record ([rampme-software#45](https://github.com/rangelovkiril/rampme-software/issues/45)): each module gets its own token, ACL-scoped (`access.type: 2`) to `{"uri": "mqtt", "topic": "ramp/{vehicle_id}/#", "actions": ["publish", "subscribe"]}`, created via `POST /platform/tokens`. There is no separate registry to keep in sync with reality, since `GET /platform/tokens?fields=key,info,access` lists every provisioned vehicle_id straight off each token's ACL topic.
+
+The backend's own token is deliberately broader, `ramp/#`, all vehicles, publish and subscribe, since it is the one party that legitimately talks to every vehicle. Everything else gets exactly one vehicle's topics.
+
+Provisioning a new module is: mint a token scoped to that vehicle's topic, flash it onto the module (however `rampme-hardware` takes credentials at flash time, out of scope here). No backend deploy, migration, or config change needed to add a vehicle; enforcing this mapping (rejecting a reservation, or hiding the "reserve ramp" affordance, for a vehicle with no provisioned module) is a separate, not-yet-proposed follow-up, distinct from the vehicle-level wheelchair-accessibility dataset the frontend already shows.
 
 ## Testing without hardware
 

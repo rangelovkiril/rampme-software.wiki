@@ -43,9 +43,17 @@
 
 ## Брокер
 
-Продукцията използва HiveMQ Cloud на безплатния си план. Backend-ът се свързва само когато `MQTT_URL` е зададен, заедно с `MQTT_USERNAME` и `MQTT_PASSWORD`; без `MQTT_URL` цялата MQTT и хардуерна интеграция се прескача и backend-ът работи нормално без нея.
+Продукцията използва MQTT брокера на [Flespi](https://flespi.io) (`mqtt.flespi.io:8883`, TLS). Автентикацията е Flespi platform token, ползван като MQTT username; няма парола. `MQTT_USERNAME` държи токена, `MQTT_PASSWORD` остава незададен. Backend-ът се свързва само когато `MQTT_URL` е зададен; без `MQTT_URL` цялата MQTT и хардуерна интеграция се прескача и backend-ът работи нормално без нея.
 
 Изолираният staging backend (`backend-stage` в `fleet`) сочи `MQTT_URL` към `hw-sim` вместо това, in-process брокер, който приема неавтентикирани връзки, така че за него изобщо не се подготвят MQTT credentials.
+
+### Provisioning: mapване на vehicle_id към физически модул
+
+Flespi token изпълнява ролята и на provisioning запис ([rampme-software#45](https://github.com/rangelovkiril/rampme-software/issues/45)): всеки модул получава свой token, ACL-scoped (`access.type: 2`) към `{"uri": "mqtt", "topic": "ramp/{vehicle_id}/#", "actions": ["publish", "subscribe"]}`, създаден през `POST /platform/tokens`. Няма отделен registry, който да се държи в синхрон с реалността, защото `GET /platform/tokens?fields=key,info,access` изрежда всеки provisioned vehicle_id директно от ACL топика на съответния token.
+
+Собственият token на backend-а е съзнателно по-широк, `ramp/#`, всички возила, publish и subscribe, тъй като той е единствената страна, която легитимно говори с всяко возило. Всичко останало получава точно топиците на едно возило.
+
+Provisioning-ът на нов модул е: издай token, scoped към топика на това возило, флашни го върху модула (по какъвто начин `rampme-hardware` взима credentials при флашване, извън обхвата тук). Не е нужен backend deploy, миграция или config промяна, за да се добави возило; налагането на този mapping (отказ на резервация, или скриване на "резервирай рампа" бутона, за возило без provisioned модул) е отделен, все още непредложен follow-up, различен от datasets-а за достъпност на ниво возило, който frontend-ът вече показва.
 
 ## Тестване без хардуер
 
